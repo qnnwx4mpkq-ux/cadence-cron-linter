@@ -1,0 +1,6 @@
+# Common schedules to try with cadence check
+0 9 * * 1-5          # 9am on weekdays
+*/15 9-17 * * 1-5    # every 15 min during business hours
+0 0 1 * *            # midnight on the 1st of each month
+@weekly              # macro: once a week
+0 0 1 * MON          # AMBIGUOUS — DOM+DOW OR trap
