@@ -123,6 +123,37 @@ def _parse_field(raw: str, spec: Tuple[str, int, int, Optional[Dict[str, int]]])
     return Field(name, frozenset(values), wildcard, lo, hi)
 
 
+_EVERY_RE = re.compile(r"^@every\s+(\d+)(s|m|h|d)$", re.I)
+
+
+def _expand_every(expression: str) -> str:
+    """Expand an ``@every <n><unit>`` interval macro to a 5-field cron.
+
+    Supported units: m (minutes), h (hours), d (days). Seconds (s) and
+    intervals that do not divide a day evenly are rejected because standard
+    5-field cron cannot express them faithfully.
+    """
+    m = _EVERY_RE.match(expression.strip())
+    if not m:
+        return expression
+    n, unit = int(m.group(1)), m.group(2).lower()
+    if n <= 0:
+        raise CronError("@every interval must be positive")
+    if unit == "m":
+        if n > 60 or 60 % n != 0:
+            raise CronError("@every minutes must evenly divide 60")
+        return f"*/{n} * * * *"
+    if unit == "h":
+        if n > 24 or 24 % n != 0:
+            raise CronError("@every hours must evenly divide 24")
+        return f"0 */{n} * * *"
+    if unit == "d":
+        if n > 31:
+            raise CronError("@every days interval out of range")
+        return f"0 0 */{n} * *"
+    raise CronError(f"unsupported @every unit: {unit!r} (use m, h or d)")
+
+
 def parse(expression: str) -> Schedule:
     """Parse a 5-field cron expression (or a macro) into a Schedule."""
     if not isinstance(expression, str) or not expression.strip():
@@ -130,6 +161,8 @@ def parse(expression: str) -> Schedule:
     expr = expression.strip()
     if expr.lower() in _MACROS:
         expr = _MACROS[expr.lower()]
+    elif expr.lower().startswith("@every"):
+        expr = _expand_every(expr)
     parts = expr.split()
     if len(parts) != 5:
         raise CronError(f"expected 5 fields, got {len(parts)}: {expression!r}")
