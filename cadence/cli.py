@@ -7,7 +7,7 @@ from typing import Optional
 
 from .core import CronError, parse, render_json, render_text
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def build_parser() -> argparse.ArgumentParser:
